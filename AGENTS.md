@@ -24,6 +24,7 @@ uv run python -c "import asyncio, server; ..."  # smoke test via server.mcp.call
 - Runtime is Python 3.12 (`.python-version`); system python is 3.14 — always use `uv run`.
 - After editing `pyproject.toml` by hand, run `uv lock`.
 - Dev deps (`pytest`, `ruff`) live in the `dev` dependency group — `uv sync --group dev` (or `uv run pytest` resolves them); the Docker image installs runtime only.
+- The container runs as non-root `appuser` (uid 10001) on `python:3.12-slim`; keep the base image in step with `.python-version`. `/app` is root-owned, so the server cannot write there.
 
 ## MCP SDK v2 quirks
 

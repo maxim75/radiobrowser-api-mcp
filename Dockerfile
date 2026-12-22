@@ -1,4 +1,4 @@
-FROM python:3.14-slim
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -13,6 +13,11 @@ RUN uv sync --frozen --no-dev
 
 # App sources
 COPY server.py app.py ./
+
+# Run as non-root. The venv and sources stay root-owned, so the server
+# process can read but not modify its own code.
+RUN useradd --create-home --uid 10001 appuser
+USER appuser
 
 EXPOSE 50052
 

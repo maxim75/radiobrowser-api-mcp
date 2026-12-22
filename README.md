@@ -98,6 +98,8 @@ docker compose up -d --build
 - For remote/Coolify deployments, set `RADIO_MCP_AUTH_TOKEN` (Coolify env
   vars) so the mutating tools require a Bearer token (see HTTP auth above).
 - The image installs runtime deps only (`uv sync --frozen --no-dev`).
+- The container runs as non-root `appuser` (uid 10001) on `python:3.12-slim`,
+  matching local dev (`.python-version`).
 - The server itself speaks plaintext HTTP. TLS is terminated by Traefik; do
   not publish port 50052 to the internet directly.
 - `/health` is the liveness probe (Coolify healthcheck and Docker
