@@ -27,7 +27,7 @@ uv run python -c "import asyncio, server; ..."  # smoke test via server.mcp.call
 
 ## MCP SDK v2 quirks
 
-- Installed SDK is `mcp>=2.1.1`: import is `mcp.server.mcpserver.MCPServer` (`FastMCP` was renamed). `server.py` already has a v1/v2 compat shim — keep it.
+- Installed SDK is `mcp>=2.4.0`: import is `mcp.server.mcpserver.MCPServer` (`FastMCP` was renamed). `server.py` already has a v1/v2 compat shim — keep it.
 - Tool results arrive as a list of content blocks (one `TextContent` per item, single dicts wrapped in one block). Any test/parsing helper must handle that.
 - Inspector: run `npx @modelcontextprotocol/inspector` and open the full terminal URL including `?MCP_PROXY_AUTH_TOKEN=...` — bare `localhost:6274` returns "Unauthorized".
 
