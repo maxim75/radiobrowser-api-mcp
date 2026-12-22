@@ -5,13 +5,13 @@ description = "MCP server for the Radio Browser directory API plus live ICY/Shou
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "mcp>=2.1.1",
+    "mcp>=2.4.0",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest>=9.1.1",
-    "ruff>=0.16.6",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [tool.ruff]
