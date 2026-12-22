@@ -62,33 +62,27 @@ Facets & meta: `list_countries`, `list_country_codes`, `list_codecs`,
 ## Run
 
 ```sh
-uv run server.py                                # stdio transport (default)
-uv run server.py --transport grpc --port 50051  # gRPC for remote connections
+uv run server.py                                  # stdio transport (default)
+uv run server.py --transport streamable-http --http-port 50052  # HTTP for remote connections
 ```
 
-gRPC exposes all 29 tools via `CallTool(name, arguments_json)` /
-`ListTools()` — see `radio_mcp.proto`. The bridge is a generic JSON
-pass-through, so new MCP tools need no gRPC-side changes. `CallTool` results
-are wrapped in an explicit envelope `{"items": [...], "count": N}` so clients
-can tell an object result apart from a one-item list. Regenerate stubs
-only when the `.proto` changes:
+The HTTP mode serves Streamable HTTP at `/mcp` (current standard) plus the
+legacy SSE transport at `/sse` (posts to `/messages/`), with open `/health`
+and `/` endpoints. `HOST`/`PORT` env vars supply the `--host`/`--http-port`
+defaults.
 
-```sh
-uv run python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. radio_mcp.proto
-```
-
-### gRPC auth (remote deployments)
+### HTTP auth (remote deployments)
 
 `register_station_click`, `vote_for_station`, `resolve_station_stream_url`
 and `add_station` mutate the public directory. When `RADIO_MCP_AUTH_TOKEN`
-is set, calls to these tools must carry
-`authorization: Bearer <token>` gRPC metadata; read-only tools stay open.
+is set, calls to these tools must carry an
+`Authorization: Bearer <token>` HTTP header; read-only tools stay open.
 Unset (default) means everything is open — fine for localhost, not for the
-internet.
+internet. Over stdio (local use) the check is skipped.
 
 ## Deploy (Docker / Coolify)
 
-The image runs the server in gRPC mode on port 50051. Coolify accepts a
+The image runs the server in Streamable HTTP mode on port 50052. Coolify accepts a
 plain `docker-compose.yml`, so deployment is: new Resource → Docker Compose →
 point it at this repo.
 
@@ -96,23 +90,55 @@ point it at this repo.
 docker compose up -d --build
 ```
 
-- Host port is configurable: `GRPC_PORT=50099 docker compose up -d` maps
-  host `50099` → container `50051` (the in-container port is fixed).
-  The host bind is loopback-only; Coolify overrides networking itself.
-- Health: the server registers the standard `grpc.health.v1` service and the
-  image runs `healthcheck.py` every 30s (`HEALTHCHECK` + compose
-  `healthcheck`, so Coolify shows status). Probe manually with
-  `uv run python healthcheck.py` (uses `HEALTHCHECK_PORT`, default 50051).
-- The container runs as non-root `appuser` on `python:3.12-slim`, matching
-  local dev (`.python-version`).
+- No host port is published. The container only `expose`s 50052 on the
+  project network, so Traefik reaches it and the internet does not.
+- Plain HTTP means Coolify's generated Traefik labels work unmodified:
+  re-enable "Generate default labels" in Coolify and set the domain on port
+  50052.
 - For remote/Coolify deployments, set `RADIO_MCP_AUTH_TOKEN` (Coolify env
-  vars) so the mutating tools require a Bearer token (see gRPC auth above).
-- The image installs runtime deps only (`uv sync --frozen --no-dev`) and
-  ships pre-generated protobuf stubs, so no build tools are needed at deploy.
-- Uses insecure (plaintext) gRPC — put it behind a private network or a
-  TLS-terminating reverse proxy; do not expose it directly to the internet.
-- Note: the default host port 50051 may collide if something already listens
-  there (seen locally); set `GRPC_PORT` to avoid it.
+  vars) so the mutating tools require a Bearer token (see HTTP auth above).
+- The image installs runtime deps only (`uv sync --frozen --no-dev`).
+- The container runs as non-root `appuser` (uid 10001) on `python:3.12-slim`,
+  matching local dev (`.python-version`).
+- The server itself speaks plaintext HTTP. TLS is terminated by Traefik; do
+  not publish port 50052 to the internet directly.
+- `/health` is the liveness probe (Coolify healthcheck and Docker
+  `HEALTHCHECK`); it never touches the upstream Radio Browser API, so an
+  upstream outage does not restart a healthy container.
+
+To deploy on Coolify:
+
+1. Set `RADIO_MCP_AUTH_TOKEN` in the resource's env vars —
+   without the token the mutating tools are open to anyone who can reach the
+   endpoint.
+2. Re-enable "Generate default labels" and set the domain on port 50052.
+
+Then test:
+
+```sh
+curl -sf https://<domain>/health
+```
+
+and connect an MCP client to `https://<domain>/mcp`.
+
+### Client configuration
+
+opencode, and any other MCP client supporting remote servers:
+
+```json
+{
+  "mcp": {
+    "radio-browser": {
+      "type": "remote",
+      "url": "https://radiobrowser-api-mcp.d.imaxim.org/mcp",
+      "enabled": true,
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+The header is only needed to call the four mutating tools; reads work without it.
 
 ## Client config (example)
 
